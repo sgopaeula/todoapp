@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My To-do Board</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #e6dcf7; color: #222; }
+  header { max-width: 1000px; margin: 0 auto; padding: 24px 16px 8px; }
+  h1 { margin: 0 0 12px; font-size: 1.6rem; }
+  #addForm { display: flex; gap: 8px; flex-wrap: wrap; }
+  #newTask { min-width: 180px; }
+  #newTask { flex: 1; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced6; border-radius: 8px; }
+  #addForm button { padding: 10px 18px; font-size: 1rem; border: 0; border-radius: 8px; background: #3b6cf6; color: #fff; cursor: pointer; }
+  #addForm button:hover { background: #2f58d0; }
+  #newDue { padding: 9px; font: inherit; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: #222; }
+  .tools button:disabled { opacity: .45; cursor: default; }
+  .card .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .card .due { font-size: .75rem; color: #6b7280; display: flex; align-items: center; gap: 4px; }
+  .card .due input { font: inherit; font-size: .75rem; border: 1px solid #d5d9e0; border-radius: 6px; padding: 1px 3px; background: #fff; color: inherit; }
+  .card .due.overdue { color: #d62828; font-weight: 700; }
+  .card .due.overdue input { border-color: #d62828; color: #d62828; }
+  .card .due.today { color: #b26a00; font-weight: 700; }
+  .card.is-overdue { outline: 2px solid rgba(214,40,40,.45); }
+  .badge { white-space: nowrap; font-size: .68rem; padding: 0 7px; border-radius: 999px; font-weight: 700; color: #fff; }
+  .badge.bad { background: #d62828; }
+  .badge.warn { background: #e08a00; }
+  .notebtn { border: 1px solid #d5d9e0; background: #fafbfc; border-radius: 6px; font-size: .75rem; padding: 1px 7px; cursor: pointer; color: #555; }
+  .notebtn.has { border-color: #7a5af8; color: #5b3fd0; font-weight: 600; }
+  textarea.note { width: 100%; margin-top: 4px; font: inherit; font-size: .85rem; padding: 4px 6px; border: 1px solid #d5d9e0; border-radius: 6px; resize: vertical; min-height: 56px; background: #fff; color: #222; }
+  #addForm select { padding: 10px; font-size: 1rem; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; }
+  .tools { display: flex; gap: 8px; margin-top: 10px; }
+  .tools button { padding: 6px 12px; border: 1px solid #c9ced6; background: #fff; border-radius: 8px; cursor: pointer; }
+  .tools button:hover { background: #eef1f6; }
+  #board { max-width: 1000px; margin: 0 auto; padding: 8px 16px 32px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .column[data-status="done"] { grid-column: 1 / -1; min-height: 120px; }
+  .card { border-left: 5px solid #f0b429; }
+  .card.p-5, .card.p-4 { border-left-color: #4caf7d; }
+  .card.p-3 { border-left-color: #f0b429; }
+  .card.p-2, .card.p-1 { border-left-color: #e5484d; }
+  .card select.prio { border: 1px solid #d5d9e0; border-radius: 6px; font-size: .78rem; font-weight: 700; padding: 1px 2px; background: #fafbfc; color: #d62828; }
+  #newPrio { color: #d62828; font-weight: 700; }
+  .column { background: #e4e8ee; border-radius: 12px; padding: 12px; min-height: 220px; display: flex; flex-direction: column; }
+  .column.over { background: #d3def9; outline: 2px dashed #3b6cf6; }
+  .column h2 { margin: 0 0 10px; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
+  .count { background: #fff; border-radius: 999px; padding: 1px 9px; font-size: .8rem; font-weight: 600; }
+  .list { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+  .card { background: #fff; border-radius: 8px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.12); cursor: grab; display: flex; gap: 8px; align-items: flex-start; }
+  .card.dragging { opacity: .4; }
+  .card .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .card .text { word-break: break-word; }
+  .card .time { font-size: .72rem; color: #8a919c; }
+  .column[data-status="todo"] { background: #d6efdf; }
+  .column[data-status="todo"] h2 { color: #1f7a45; }
+  .column[data-status="todo"] .card { background: #eaf8ef; }
+  .column[data-status="todo"] .count { background: #4caf7d; color: #fff; }
+  .column[data-status="doing"] { background: #fff1b8; }
+  .column[data-status="doing"] h2 { color: #8a6500; }
+  .column[data-status="doing"] .card { background: #fffbe6; }
+  .column[data-status="doing"] .count { background: #f0b429; color: #fff; }
+  .column[data-status="done"] { background: #d4ebfa; }
+  .column[data-status="done"] h2 { color: #1d6fa5; }
+  .column[data-status="done"] .card { background: #eef7fd; }
+  .column[data-status="done"] .count { background: #5aaee0; color: #fff; }
+  .column.over { background: #d3def9 !important; }
+  .card .del { border: 0; background: none; color: #999; font-size: 1.1rem; cursor: pointer; line-height: 1; }
+  .card .del:hover { color: #d33; }
+  .card input.edit { flex: 1; font: inherit; padding: 2px 4px; }
+  .column[data-status="done"] .text { text-decoration: line-through; color: #777; }
+  .empty { color: #888; font-size: .9rem; text-align: center; padding: 12px; }
+  @media (max-width: 700px) { #board { grid-template-columns: 1fr; } }
+
+  /* Filter bar */
+  #filterBar { max-width: 1000px; margin: 0 auto; padding: 4px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #search { flex: 1; min-width: 180px; padding: 6px 10px; font: inherit; font-size: .9rem; border: 1px solid #d5d9e0; border-radius: 6px; background: #fff; color: #222; }
+  #prioFilter, #clearFilter { padding: 6px 8px; font: inherit; font-size: .85rem; border: 1px solid #d5d9e0; border-radius: 6px; background: #fff; color: #222; }
+  #clearFilter { cursor: pointer; }
+  #clearFilter[hidden], #help[hidden] { display: none; }
+  #filterHint { font-size: .8rem; color: #6b7280; }
+  .card.dim { opacity: .3; }
+  .card:focus-visible { outline: 2px solid #3b6cf6; }
+
+  /* Subtasks, move-to */
+  .subs { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+  .subprog { display: flex; align-items: center; gap: 6px; font-size: .72rem; color: #6b7280; }
+  .subbar { flex: 1; height: 5px; background: #e0e4ea; border-radius: 3px; overflow: hidden; }
+  .subbar i { display: block; height: 100%; background: #4caf7d; }
+  .subitem { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+  .subtext { flex: 1; min-width: 0; word-break: break-word; }
+  .subtext.done { text-decoration: line-through; opacity: .7; }
+  .subdel { border: 0; background: none; color: #999; font-size: 1rem; cursor: pointer; line-height: 1; padding: 0 2px; }
+  .subdel:hover { color: #d33; }
+  input.subadd { width: 100%; font: inherit; font-size: .82rem; padding: 3px 6px; border: 1px solid #d5d9e0; border-radius: 6px; background: #fff; color: #222; }
+  select.moveto { font: inherit; font-size: .75rem; border: 1px solid #d5d9e0; border-radius: 6px; padding: 1px 2px; background: #fff; color: #222; }
+
+  /* Help panel */
+  #help { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10; background: #fff; color: #222; border: 1px solid #d5d9e0; border-radius: 10px; padding: 16px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.3); max-width: 90vw; }
+  #help h3 { margin: 0 0 8px; font-size: 1rem; }
+  #help table { border-collapse: collapse; margin-bottom: 12px; }
+  #help td { padding: 3px 12px 3px 0; font-size: .9rem; }
+  kbd { font: inherit; font-size: .8rem; padding: 1px 6px; border: 1px solid #c9ced6; border-radius: 4px; background: #f3f4f7; color: #222; }
+  #help button { padding: 6px 12px; border: 1px solid #c9ced6; background: #fff; border-radius: 8px; cursor: pointer; }
+
+  /* Dark theme overrides (toggled via data-theme on <html>) */
+  [data-theme="dark"] body { background: #1f1a30; color: #ece9f5; }
+  [data-theme="dark"] #newTask, [data-theme="dark"] #addForm select, [data-theme="dark"] .tools button,
+  [data-theme="dark"] .card input.edit { background: #2c2645; border-color: #4a4366; color: #ece9f5; }
+  [data-theme="dark"] .tools button:hover { background: #3a3360; }
+  [data-theme="dark"] #newDue, [data-theme="dark"] .card .due input, [data-theme="dark"] .notebtn,
+  [data-theme="dark"] textarea.note { background: #2c2645; border-color: #4a4366; color: #ece9f5; }
+  [data-theme="dark"] .card .due { color: #a39db8; }
+  [data-theme="dark"] .card .due.overdue { color: #ff6b6b; }
+  [data-theme="dark"] .card .due.overdue input { border-color: #ff6b6b; color: #ff6b6b; }
+  [data-theme="dark"] .card .due.today { color: #f2b84b; }
+  [data-theme="dark"] .notebtn.has { border-color: #a58bff; color: #c3b2ff; }
+  [data-theme="dark"] .card.is-overdue { outline-color: rgba(255,107,107,.55); }
+  [data-theme="dark"] #newPrio, [data-theme="dark"] .card select.prio { color: #ff6b6b; }
+  [data-theme="dark"] .card select.prio { background: #2c2645; border-color: #4a4366; }
+  [data-theme="dark"] .column { background: #2a2540; }
+  [data-theme="dark"] .count { background: #3d3660; color: #ece9f5; }
+  [data-theme="dark"] .card { background: #363050; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  [data-theme="dark"] .card .time { color: #a39db8; }
+  [data-theme="dark"] .card .del { color: #a39db8; }
+  [data-theme="dark"] .empty { color: #a39db8; }
+  [data-theme="dark"] .column[data-status="done"] .text { color: #a39db8; }
+  [data-theme="dark"] .column[data-status="todo"] { background: #1f3a2c; }
+  [data-theme="dark"] .column[data-status="todo"] h2 { color: #6fd39a; }
+  [data-theme="dark"] .column[data-status="todo"] .card { background: #27493a; }
+  [data-theme="dark"] .column[data-status="todo"] .count { background: #3f9d6a; color: #fff; }
+  [data-theme="dark"] .column[data-status="doing"] { background: #3d3414; }
+  [data-theme="dark"] .column[data-status="doing"] h2 { color: #f2cb5c; }
+  [data-theme="dark"] .column[data-status="doing"] .card { background: #4d4219; }
+  [data-theme="dark"] .column[data-status="doing"] .count { background: #c9961f; color: #fff; }
+  [data-theme="dark"] .column[data-status="done"] { background: #17344a; }
+  [data-theme="dark"] .column[data-status="done"] h2 { color: #7cc4ee; }
+  [data-theme="dark"] .column[data-status="done"] .card { background: #1d4260; }
+  [data-theme="dark"] .column[data-status="done"] .count { background: #3a8bc0; color: #fff; }
+  [data-theme="dark"] .column.over { background: #3a3470 !important; }
+  [data-theme="dark"] #search, [data-theme="dark"] #prioFilter, [data-theme="dark"] #clearFilter,
+  [data-theme="dark"] .subadd, [data-theme="dark"] select.moveto { background: #2c2645; border-color: #4a4366; color: #ece9f5; }
+  [data-theme="dark"] .subbar { background: #4a4366; }
+  [data-theme="dark"] .subbar i { background: #6fd39a; }
+  [data-theme="dark"] .subprog, [data-theme="dark"] #filterHint, [data-theme="dark"] .subdel { color: #a39db8; }
+  [data-theme="dark"] #help { background: #2c2645; color: #ece9f5; border-color: #4a4366; }
+  [data-theme="dark"] #help button { background: #2c2645; color: #ece9f5; border-color: #4a4366; }
+  [data-theme="dark"] kbd { background: #3d3660; border-color: #4a4366; color: #ece9f5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>My To-do Board</h1>
+  <form id="addForm">
+    <input id="newTask" type="text" placeholder="Add a task and press Enter" autocomplete="off" maxlength="300">
+    <select id="newPrio" title="Priority">
+      <option value="1">Priority 1 (highest)</option>
+      <option value="2">Priority 2</option>
+      <option value="3" selected>Priority 3</option>
+      <option value="4">Priority 4</option>
+      <option value="5">Priority 5 (lowest)</option>
+    </select>
+    <input type="date" id="newDue" title="Due date (optional)">
+    <button type="submit">Add</button>
+  </form>
+  <div class="tools">
+    <button type="button" id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
+    <button type="button" id="redoBtn" title="Redo (Ctrl+Y)">↷ Redo</button>
+    <button type="button" id="exportBtn">Export</button>
+    <button type="button" id="importBtn">Import</button>
+    <button type="button" id="themeBtn"></button>
+    <button type="button" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+</header>
+<div id="filterBar">
+  <input id="search" type="search" placeholder="Search tasks, notes, subtasks ( / )" aria-label="Search tasks" autocomplete="off">
+  <select id="prioFilter" aria-label="Filter by priority">
+    <option value="0">All priorities</option>
+    <option value="1">P1 only</option>
+    <option value="12">P1-P2</option>
+    <option value="123">P1-P3</option>
+    <option value="45">P4-P5</option>
+  </select>
+  <button type="button" id="clearFilter" hidden>Clear</button>
+  <span id="filterHint" aria-live="polite"></span>
+</div>
+<div id="help" role="dialog" aria-label="Keyboard shortcuts" hidden>
+  <h3>Keyboard shortcuts</h3>
+  <table>
+    <tr><td><kbd>N</kbd></td><td>New task</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Show / hide this help</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close help, clear filter, or leave field</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
+    <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Move between cards</td></tr>
+  </table>
+  <button type="button" id="helpClose">Close</button>
+</div>
+<main id="board"></main>
+
+<script>
+const STATUSES = [
+  { key: 'todo',  label: 'To Do' },
+  { key: 'doing', label: 'In Progress' },
+  { key: 'done',  label: 'Completed' }
+];
+const PRIOS = [1, 2, 3, 4, 5]; // 1 = highest, 5 = lowest
+const LEGACY_PRIO = { high: 1, medium: 3, low: 5 }; // old saved/exported values
+const KEY = 'todo-board-v1';
+const MAX_SUBS = 20, SUB_LEN = 200;
+const PRIO_FILTERS = { '0': null, '1': [1], '12': [1, 2], '123': [1, 2, 3], '45': [4, 5] };
+let fq = '', fprio = '0'; // filter state: session only, not saved, not in undo
+
+let tasks = load();
+let dragId = null;
+
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY)); // null parses to null -> []
+    return Array.isArray(data) ? data.map(clean).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+// Validate one task from storage or an import file; returns null if unusable.
+function clean(t) {
+  if (!t || typeof t.text !== 'string' || !t.text.trim()) return null;
+  return {
+    id: uid(),
+    text: t.text.trim().slice(0, 300),
+    status: STATUSES.some(s => s.key === t.status) ? t.status : 'todo',
+    priority: PRIOS.includes(Number(t.priority)) ? Number(t.priority) : (LEGACY_PRIO[t.priority] || 3),
+    created: Number.isFinite(t.created) && t.created > 0 ? t.created : Date.now(),
+    due: typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.due) && !isNaN(Date.parse(t.due)) ? t.due : '',
+    note: typeof t.note === 'string' ? t.note.slice(0, 1000) : '',
+    subtasks: Array.isArray(t.subtasks) ? t.subtasks.filter(s => s && typeof s.text === 'string' && s.text.trim()).slice(0, MAX_SUBS).map(s => ({ text: s.text.trim().slice(0, SUB_LEN), done: s.done === true })) : []
+  };
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) { /* storage unavailable: keep working in memory */ }
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+// Undo / redo: whole-board snapshots. Take snap() before a change, call commit(before) after it.
+const undoStack = [], redoStack = [];
+const openNotes = new Set(); // ids of cards whose note box is open (session only)
+let focusNote = null;
+let focusSub = null;
+
+function filterActive() { return fq.trim() !== '' || fprio !== '0'; }
+function matches(t) {
+  const pf = PRIO_FILTERS[fprio];
+  if (pf && !pf.includes(t.priority)) return false;
+  const q = fq.trim().toLowerCase();
+  if (!q) return true;
+  return t.text.toLowerCase().includes(q) || t.note.toLowerCase().includes(q) ||
+    t.subtasks.some(s => s.text.toLowerCase().includes(q));
+}
+function updateFilterUI() {
+  const active = filterActive();
+  document.getElementById('clearFilter').hidden = !active;
+  const hint = document.getElementById('filterHint');
+  hint.textContent = active ? tasks.filter(matches).length + ' of ' + tasks.length + ' shown' : '';
+}
+function clearFilter() {
+  fq = ''; fprio = '0';
+  document.getElementById('search').value = '';
+  document.getElementById('prioFilter').value = '0';
+  render();
+}
+function snap() { return JSON.stringify(tasks); }
+function commit(before) {
+  if (snap() !== before) {
+    undoStack.push(before);
+    if (undoStack.length > 100) undoStack.shift();
+    redoStack.length = 0;
+  }
+  updateHistoryBtns();
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(snap());
+  tasks = JSON.parse(undoStack.pop());
+  save(); render(); updateHistoryBtns();
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(snap());
+  tasks = JSON.parse(redoStack.pop());
+  save(); render(); updateHistoryBtns();
+}
+function updateHistoryBtns() {
+  const u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
+  if (u) u.disabled = !undoStack.length;
+  if (r) r.disabled = !redoStack.length;
+}
+
+function render() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (const s of STATUSES) {
+    const items = tasks.filter(t => t.status === s.key);
+    const col = document.createElement('section');
+    col.className = 'column';
+    col.dataset.status = s.key;
+    col.innerHTML = '<h2><span>' + s.label + '</span><span class="count">' + items.length + '</span></h2>';
+    const list = document.createElement('div');
+    list.className = 'list';
+    if (!items.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'Drop tasks here';
+      list.appendChild(e);
+    }
+    for (const t of items) list.appendChild(cardEl(t));
+    col.appendChild(list);
+
+    col.addEventListener('dragover', e => {
+      if (!dragId) return;
+      e.preventDefault();
+      col.classList.add('over');
+      const dragging = document.querySelector('.card[data-id="' + dragId + '"]');
+      const after = cardAfter(list, e.clientY);
+      if (dragging) {
+        const empty = list.querySelector('.empty');
+        if (empty) empty.remove();
+        if (after) list.insertBefore(dragging, after); else list.appendChild(dragging);
+      }
+    });
+    col.addEventListener('dragleave', e => {
+      if (!col.contains(e.relatedTarget)) col.classList.remove('over');
+    });
+    col.addEventListener('drop', e => {
+      e.preventDefault();
+      col.classList.remove('over');
+      commitDrop(col, list);
+    });
+    board.appendChild(col);
+  }
+  updateFilterUI();
+}
+
+function cardEl(t) {
+  const el = document.createElement('div');
+  el.className = 'card p-' + t.priority + (filterActive() && !matches(t) ? ' dim' : '');
+  el.draggable = true;
+  el.tabIndex = 0;
+  el.dataset.id = t.id;
+
+  const text = document.createElement('span');
+  text.className = 'text';
+  text.textContent = t.text;
+  text.addEventListener('dblclick', () => startEdit(el, t));
+
+  const del = document.createElement('button');
+  del.className = 'del';
+  del.title = 'Delete';
+  del.setAttribute('aria-label', 'Delete task');
+  del.textContent = '×';
+  del.addEventListener('click', () => {
+    const b = snap();
+    tasks = tasks.filter(x => x.id !== t.id);
+    commit(b); save(); render();
+  });
+
+  const prio = document.createElement('select');
+  prio.className = 'prio';
+  prio.title = 'Priority';
+  prio.setAttribute('aria-label', 'Priority');
+  for (const p of PRIOS) {
+    const o = document.createElement('option');
+    o.value = p; o.textContent = 'P' + p;
+    if (p === t.priority) o.selected = true;
+    prio.appendChild(o);
+  }
+  prio.addEventListener('change', () => { const b = snap(); t.priority = Number(prio.value); commit(b); save(); render(); });
+
+  const time = document.createElement('span');
+  time.className = 'time';
+  time.textContent = 'Created ' + new Date(t.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+  // Due date (overdue / due-today highlighting ignores completed tasks)
+  const today = todayStr();
+  const overdue = !!t.due && t.status !== 'done' && t.due < today;
+  const dueToday = !!t.due && t.status !== 'done' && t.due === today;
+  const dueWrap = document.createElement('label');
+  dueWrap.className = 'due' + (overdue ? ' overdue' : dueToday ? ' today' : '');
+  if (overdue) el.classList.add('is-overdue');
+  const dueInput = document.createElement('input');
+  dueInput.type = 'date';
+  dueInput.value = t.due || '';
+  dueInput.title = 'Due date';
+  dueInput.setAttribute('aria-label', 'Due date');
+  dueInput.addEventListener('change', () => { const b = snap(); t.due = dueInput.value; commit(b); save(); render(); });
+  dueWrap.append('Due ', dueInput);
+  if (overdue || dueToday) {
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (overdue ? 'bad' : 'warn');
+    badge.textContent = overdue ? 'Overdue' : 'Due today';
+    dueWrap.appendChild(badge);
+  }
+
+  // Notes
+  const noteBtn = document.createElement('button');
+  noteBtn.type = 'button';
+  noteBtn.className = 'notebtn';
+  const syncNoteBtn = () => {
+    noteBtn.textContent = t.note.trim() ? '📝 Note' : '＋ Note';
+    noteBtn.classList.toggle('has', !!t.note.trim());
+  };
+  syncNoteBtn();
+  noteBtn.addEventListener('click', () => {
+    if (openNotes.has(t.id)) openNotes.delete(t.id); else { openNotes.add(t.id); focusNote = t.id; }
+    render();
+  });
+
+  const moveto = document.createElement('select');
+  moveto.className = 'moveto';
+  moveto.setAttribute('aria-label', 'Move task to');
+  const mo0 = document.createElement('option');
+  mo0.value = ''; mo0.textContent = 'Move to…'; mo0.disabled = true; mo0.selected = true;
+  moveto.appendChild(mo0);
+  for (const s of STATUSES) {
+    if (s.key === t.status) continue;
+    const o = document.createElement('option');
+    o.value = s.key; o.textContent = s.label;
+    moveto.appendChild(o);
+  }
+  moveto.addEventListener('change', () => {
+    const v = moveto.value;
+    if (!STATUSES.some(s => s.key === v)) return;
+    const b = snap();
+    t.status = v;
+    tasks = tasks.filter(x => x !== t).concat(t);
+    commit(b); save(); render();
+  });
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.append(dueWrap, noteBtn, moveto);
+
+  // Subtasks
+  const subs = document.createElement('div');
+  subs.className = 'subs';
+  const total = t.subtasks.length;
+  if (total) {
+    const doneN = t.subtasks.filter(s => s.done).length;
+    const prog = document.createElement('div');
+    prog.className = 'subprog';
+    const bar = document.createElement('span');
+    bar.className = 'subbar';
+    const fill = document.createElement('i');
+    fill.style.width = Math.round(doneN / total * 100) + '%';
+    bar.appendChild(fill);
+    const frac = document.createElement('span');
+    frac.textContent = doneN + '/' + total;
+    prog.append(bar, frac);
+    subs.appendChild(prog);
+  }
+  t.subtasks.forEach((s, i) => {
+    const row = document.createElement('label');
+    row.className = 'subitem';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = s.done;
+    cb.addEventListener('change', () => { const b = snap(); s.done = cb.checked; commit(b); save(); render(); });
+    const st = document.createElement('span');
+    st.className = 'subtext' + (s.done ? ' done' : '');
+    st.textContent = s.text;
+    const sd = document.createElement('button');
+    sd.type = 'button';
+    sd.className = 'subdel';
+    sd.setAttribute('aria-label', 'Delete subtask');
+    sd.textContent = '×';
+    sd.addEventListener('click', e => {
+      e.preventDefault();
+      const b = snap(); t.subtasks.splice(i, 1); commit(b); save(); render();
+    });
+    row.append(cb, st, sd);
+    subs.appendChild(row);
+  });
+  const subadd = document.createElement('input');
+  subadd.type = 'text';
+  subadd.className = 'subadd';
+  subadd.maxLength = SUB_LEN;
+  subadd.setAttribute('aria-label', 'Add subtask');
+  if (total >= MAX_SUBS) { subadd.disabled = true; subadd.placeholder = 'Max ' + MAX_SUBS; }
+  else subadd.placeholder = 'Add subtask…';
+  subadd.addEventListener('focus', () => { el.draggable = false; });
+  subadd.addEventListener('blur', () => { el.draggable = true; });
+  subadd.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = subadd.value.trim();
+    if (!v || t.subtasks.length >= MAX_SUBS) return;
+    const b = snap();
+    t.subtasks.push({ text: v.slice(0, SUB_LEN), done: false });
+    commit(b); save();
+    focusSub = t.id;
+    render();
+  });
+  subs.appendChild(subadd);
+  if (focusSub === t.id) { focusSub = null; setTimeout(() => subadd.focus(), 0); }
+
+  const body = document.createElement('div');
+  body.className = 'body';
+  body.append(text, time, meta, subs);
+
+  if (openNotes.has(t.id)) {
+    const ta = document.createElement('textarea');
+    ta.className = 'note';
+    ta.maxLength = 1000;
+    ta.placeholder = 'Add a note…';
+    ta.value = t.note;
+    ta.addEventListener('focus', () => { el.draggable = false; });
+    ta.addEventListener('blur', () => { el.draggable = true; });
+    ta.addEventListener('change', () => { // fires on blur; no re-render so a click elsewhere isn't lost
+      const b = snap(); t.note = ta.value; commit(b); save(); syncNoteBtn();
+    });
+    body.appendChild(ta);
+    if (focusNote === t.id) { focusNote = null; setTimeout(() => ta.focus(), 0); }
+  }
+
+  el.append(body, prio, del);
+  el.addEventListener('dragstart', e => {
+    dragId = t.id;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', t.id);
+    setTimeout(() => el.classList.add('dragging'), 0);
+  });
+  el.addEventListener('dragend', () => {
+    dragId = null;
+    render(); // resets any unfinished/cancelled drag back to saved state
+  });
+  return el;
+}
+
+// Find the card the pointer is above, to decide where the dragged card is inserted.
+function cardAfter(list, y) {
+  const cards = [...list.querySelectorAll('.card')].filter(c => c.dataset.id !== dragId);
+  let best = null, bestOffset = -Infinity;
+  for (const c of cards) {
+    const box = c.getBoundingClientRect();
+    const offset = y - (box.top + box.height / 2);
+    if (offset < 0 && offset > bestOffset) { bestOffset = offset; best = c; }
+  }
+  return best;
+}
+
+// Read the DOM order of the dropped-into column and apply it to the task array.
+function commitDrop(col, list) {
+  if (!dragId) return;
+  const status = col.dataset.status;
+  const moved = tasks.find(t => t.id === dragId);
+  if (!moved) return;
+  const before = snap();
+  moved.status = status;
+  const orderedIds = [...list.querySelectorAll('.card')].map(c => c.dataset.id);
+  const others = tasks.filter(t => t.status !== status);
+  const inCol = orderedIds.map(id => tasks.find(t => t.id === id)).filter(Boolean);
+  // Rebuild array: other columns keep their relative order, this column uses the new order.
+  tasks = [...others, ...inCol];
+  commit(before);
+  save();
+}
+
+function startEdit(card, t) {
+  const input = document.createElement('input');
+  input.className = 'edit';
+  input.value = t.text;
+  input.maxLength = 300;
+  card.draggable = false;
+  const textEl = card.querySelector('.text');
+  textEl.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = apply => {
+    if (done) return; done = true;
+    const v = input.value.trim();
+    const b = snap();
+    if (apply && v) t.text = v;
+    commit(b); save(); render();
+  };
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+document.getElementById('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = document.getElementById('newTask');
+  const text = input.value.trim();
+  if (!text) return;
+  const b = snap();
+  const dueEl = document.getElementById('newDue');
+  tasks.push({ id: uid(), text, status: 'todo', priority: Number(document.getElementById('newPrio').value), created: Date.now(), due: dueEl.value, note: '', subtasks: [] });
+  input.value = '';
+  dueEl.value = '';
+  commit(b); save(); render();
+});
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'todo-board-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+const importFile = document.getElementById('importFile');
+document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', () => {
+  const file = importFile.files[0];
+  importFile.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (e) { alert('That file is not valid JSON.'); return; }
+    const imported = Array.isArray(data) ? data.map(clean).filter(Boolean) : [];
+    if (!imported.length) { alert('No tasks found in that file.'); return; }
+    if (tasks.length && !confirm('Replace your ' + tasks.length + ' current task(s) with ' + imported.length + ' imported task(s)?')) return;
+    const b = snap();
+    tasks = imported;
+    commit(b); save(); render();
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('redoBtn').addEventListener('click', redo);
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (e.target.closest && e.target.closest('input, textarea, select')) return; // keep native text undo
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+});
+updateHistoryBtns();
+
+// Filter bar
+const searchEl = document.getElementById('search');
+const prioFilterEl = document.getElementById('prioFilter');
+searchEl.addEventListener('input', () => { fq = searchEl.value; render(); });
+prioFilterEl.addEventListener('change', () => { fprio = prioFilterEl.value; render(); });
+document.getElementById('clearFilter').addEventListener('click', clearFilter);
+searchEl.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { clearFilter(); searchEl.blur(); }
+});
+
+document.getElementById('newTask').addEventListener('keydown', e => {
+  if (e.key === 'Escape') e.target.blur();
+});
+
+// Help panel
+const helpEl = document.getElementById('help');
+function toggleHelp(show) { helpEl.hidden = show === undefined ? !helpEl.hidden : !show; }
+document.getElementById('helpBtn').addEventListener('click', () => toggleHelp());
+document.getElementById('helpClose').addEventListener('click', () => toggleHelp(false));
+
+// Global shortcuts
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); document.getElementById('newTask').focus(); }
+  else if (e.key === '/') { e.preventDefault(); searchEl.focus(); }
+  else if (e.key === '?') { e.preventDefault(); toggleHelp(); }
+  else if (e.key === 'Escape') {
+    if (!helpEl.hidden) toggleHelp(false);
+    else if (filterActive()) clearFilter();
+    else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+});
+
+// Arrow-key navigation between cards
+document.getElementById('board').addEventListener('keydown', e => {
+  if (!e.target.classList || !e.target.classList.contains('card')) return;
+  const k = e.key;
+  if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k)) return;
+  e.preventDefault();
+  const card = e.target;
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    const all = [...document.querySelectorAll('#board .card')].filter(c => !c.classList.contains('dim'));
+    const nxt = all[all.indexOf(card) + (k === 'ArrowDown' ? 1 : -1)];
+    if (nxt) nxt.focus();
+  } else {
+    const cols = [...document.querySelectorAll('#board .column')];
+    const ci = cols.indexOf(card.closest('.column'));
+    const idx = [...cols[ci].querySelectorAll('.card')].indexOf(card);
+    const tci = ci + (k === 'ArrowRight' ? 1 : -1);
+    if (tci < 0 || tci >= cols.length) return;
+    const cs = [...cols[tci].querySelectorAll('.card')].filter(c => !c.classList.contains('dim'));
+    if (cs.length) cs[Math.min(idx, cs.length - 1)].focus();
+  }
+});
+
+// Theme: saved choice, else the system preference.
+const THEME_KEY = 'todo-theme';
+const themeBtn = document.getElementById('themeBtn');
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeBtn.textContent = theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode';
+}
+let savedTheme = null;
+try { savedTheme = localStorage.getItem(THEME_KEY); } catch (e) {}
+applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme
+  : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+themeBtn.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+});
+
+render();
+</script>
+</body>
+</html>
